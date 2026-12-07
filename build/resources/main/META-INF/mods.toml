@@ -1,0 +1,31 @@
+modLoader="javafml" #mandatory
+loaderVersion="[2,)" #mandatory
+license="LGPL-3.0"
+
+[[mods]] #mandatory
+    modId="ae2addonlib" #mandatory
+    version="1.0.4-1.20.4" #mandatory
+    displayName="AE2AddonLib" #mandatory
+    #displayURL="https://change.me.to.your.mods.homepage.example.invalid/" #optional
+    #logoFile="examplemod.png" #optional
+    authors="Pedroksl" #optional
+    description='''A lib that aims to ease the development of AE2 addons.'''
+
+[[dependencies.ae2addonlib]] #optional
+    modId="neoforge"
+    mandatory=true
+    versionRange="[20.4.248,)"
+    ordering="NONE"
+    side="BOTH"
+[[dependencies.ae2addonlib]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.4,1.20.5)"
+    ordering="NONE"
+    side="BOTH"
+[[dependencies.ae2addonlib]]
+    modId="ae2"
+    mandatory=true
+    versionRange="[17.0.0,)"
+    ordering="AFTER"
+    side="BOTH"
