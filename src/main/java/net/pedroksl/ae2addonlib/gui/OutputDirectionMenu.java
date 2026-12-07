@@ -19,7 +19,7 @@ import appeng.api.orientation.RelativeSide;
 import appeng.menu.AEBaseMenu;
 import appeng.menu.ISubMenu;
 import appeng.menu.MenuOpener;
-import appeng.menu.locator.MenuLocator;
+import appeng.menu.locator.MenuHostLocator;
 
 /**
  * The menu for a {@link net.pedroksl.ae2addonlib.client.screens.OutputDirectionScreen}.
@@ -71,7 +71,7 @@ public class OutputDirectionMenu extends AEBaseMenu implements ISubMenu {
      * @param locator The menu host locator.
      * @param allowedOutputs The initial value of the enabled/disabled outputs.
      */
-    public static void open(ServerPlayer player, MenuLocator locator, EnumSet<RelativeSide> allowedOutputs) {
+    public static void open(ServerPlayer player, MenuHostLocator locator, EnumSet<RelativeSide> allowedOutputs) {
         MenuOpener.open(LibMenus.OUTPUT_DIRECTION.get(), player, locator);
 
         if (player.containerMenu instanceof OutputDirectionMenu cca) {
