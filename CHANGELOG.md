@@ -1,1 +1,2 @@
-- Fixed upgrade item deleting nbt data
+## Features
+- Moved sound play logic to using network packets

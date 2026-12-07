@@ -1,6 +1,9 @@
 package net.pedroksl.ae2addonlib.registry.helpers;
 
-import net.minecraft.resources.Identifier;
+import javax.annotation.ParametersAreNonnullByDefault;
+
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -9,32 +12,40 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
-import appeng.core.definitions.ItemDefinition;
-
 /**
  * Container record for fluid registration.
  * @param englishName Human-readable name of the fluid.
- * @param fluidTypeHolder The holder of the {@link FluidType}.
- * @param flowingHolder The holder of the flowing fluid.
- * @param sourceHolder The holder of the source fluid.
- * @param blockHolder The holder of the fluid block.
- * @param bucketItemId THe {@link ItemDefinition} of the bucket item.
+ * @param fluidTypeRegistry The holder of the {@link FluidType}.
+ * @param flowingRegistry The holder of the flowing fluid.
+ * @param sourceRegistry The holder of the source fluid.
+ * @param blockRegistry The holder of the fluid block.
+ * @param bucketItemId The {@link LibItemDefinition} of the bucket item.
  * @param <F> Class that extends a {@link Fluid}.
  * @param <B> Class that extends a {@link LiquidBlock}
  */
+@ParametersAreNonnullByDefault
 public record FluidDefinition<F extends Fluid, B extends LiquidBlock>(
         String englishName,
-        DeferredHolder<FluidType, FluidType> fluidTypeHolder,
-        DeferredHolder<Fluid, F> flowingHolder,
-        DeferredHolder<Fluid, F> sourceHolder,
-        DeferredHolder<Block, B> blockHolder,
-        ItemDefinition<BucketItem> bucketItemId) {
+        DeferredHolder<FluidType, FluidType> fluidTypeRegistry,
+        DeferredHolder<Fluid, F> flowingRegistry,
+        DeferredHolder<Fluid, F> sourceRegistry,
+        DeferredHolder<Block, B> blockRegistry,
+        LibItemDefinition<BucketItem> bucketItemId) {
+
     /**
      * Getter function.
      * @return The resource location of the source fluid.
      */
-    public Identifier id() {
-        return this.sourceHolder.getId();
+    public ResourceLocation id() {
+        return this.sourceRegistry.getId();
+    }
+
+    /**
+     * Getter function.
+     * @return The holder of the {@link FluidType}.
+     */
+    public Holder<FluidType> fluidTypeId() {
+        return this.fluidTypeRegistry.getHolder().orElseThrow();
     }
 
     /**
@@ -42,7 +53,15 @@ public record FluidDefinition<F extends Fluid, B extends LiquidBlock>(
      * @return The fluid's {@link FluidType}.
      */
     public FluidType fluidType() {
-        return this.fluidTypeHolder.get();
+        return this.fluidTypeRegistry.get();
+    }
+
+    /**
+     * Getter function.
+     * @return The holder of the flowing fluid.
+     */
+    public Holder<F> flowingId() {
+        return this.flowingRegistry.getHolder().orElseThrow();
     }
 
     /**
@@ -50,7 +69,15 @@ public record FluidDefinition<F extends Fluid, B extends LiquidBlock>(
      * @return The flowing fluid.
      */
     public F flowing() {
-        return this.flowingHolder.get();
+        return this.flowingRegistry.get();
+    }
+
+    /**
+     * Getter function.
+     * @return The holder of the source fluid.
+     */
+    public Holder<F> sourceId() {
+        return this.sourceRegistry.getHolder().orElseThrow();
     }
 
     /**
@@ -58,7 +85,23 @@ public record FluidDefinition<F extends Fluid, B extends LiquidBlock>(
      * @return The source fluid.
      */
     public F source() {
-        return this.sourceHolder.get();
+        return this.sourceRegistry.get();
+    }
+
+    /**
+     * Getter function.
+     * @return The resource location of the fluid block.
+     */
+    public ResourceLocation blockResource() {
+        return this.blockRegistry.getId();
+    }
+
+    /**
+     * Getter function.
+     * @return The holder of the fluid block.
+     */
+    public Holder<B> blockId() {
+        return this.blockRegistry.getHolder().orElseThrow();
     }
 
     /**
@@ -66,7 +109,7 @@ public record FluidDefinition<F extends Fluid, B extends LiquidBlock>(
      * @return The fluid block.
      */
     public B block() {
-        return this.blockHolder.get();
+        return this.blockRegistry.get();
     }
 
     /**
@@ -82,7 +125,7 @@ public record FluidDefinition<F extends Fluid, B extends LiquidBlock>(
      * @return Fluid stack containing 1000mB.
      */
     public FluidStack stack() {
-        return new FluidStack(this.sourceHolder.get(), 1000);
+        return new FluidStack(this.sourceRegistry.get(), 1000);
     }
 
     /**
@@ -91,6 +134,6 @@ public record FluidDefinition<F extends Fluid, B extends LiquidBlock>(
      * @return The fluid stack.
      */
     public FluidStack stack(int amount) {
-        return new FluidStack(this.sourceHolder.get(), amount);
+        return new FluidStack(this.sourceRegistry.get(), amount);
     }
 }

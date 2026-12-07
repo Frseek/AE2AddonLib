@@ -110,7 +110,8 @@ public class ConfigRegistry {
      * @param defaultValue A default value to initialize the config.
      * @return A {@link DoubleValue} config.
      */
-    protected static ModConfigSpec.DoubleValue define(ModConfigSpec.Builder builder, String name, double defaultValue) {
+    protected static ModConfigSpec.DoubleValue define(
+            ModConfigSpec.Builder builder, String name, double defaultValue) {
         return define(builder, name, defaultValue, Double.MIN_VALUE, Double.MAX_VALUE);
     }
 

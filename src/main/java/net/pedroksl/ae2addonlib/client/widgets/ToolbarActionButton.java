@@ -74,14 +74,11 @@ public class ToolbarActionButton extends AddonIconButton {
      * @return The button appearance.
      */
     private ButtonAppearance getLibAppearance(IActionEnum action) {
-        return switch (action) {
-            case AddonActionItems.DIRECTIONAL_OUTPUT ->
-                createApp(
-                        LibIcons.DIRECTION_OUTPUT,
-                        LibText.DirectionalOutput.text(),
-                        LibText.DirectionalOutputHint.text());
-            default -> null;
-        };
+        if (action.equals(AddonActionItems.DIRECTIONAL_OUTPUT)) {
+            return createApp(
+                    LibIcons.DIRECTION_OUTPUT, LibText.DirectionalOutput.text(), LibText.DirectionalOutputHint.text());
+        }
+        return null;
     }
 
     /**

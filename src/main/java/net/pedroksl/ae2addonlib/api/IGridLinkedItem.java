@@ -1,19 +1,24 @@
 package net.pedroksl.ae2addonlib.api;
 
-import java.util.function.Consumer;
+import javax.annotation.Nullable;
 
-import org.jetbrains.annotations.Nullable;
+import com.mojang.datafixers.util.Pair;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import net.minecraft.Util;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.network.chat.Component;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
 
 import appeng.api.features.IGridLinkableHandler;
-import appeng.api.ids.AEComponents;
 import appeng.api.implementations.blockentities.IWirelessAccessPoint;
 import appeng.api.networking.IGrid;
 import appeng.core.localization.PlayerMessages;
@@ -30,9 +35,19 @@ import appeng.util.Platform;
 public interface IGridLinkedItem {
 
     /**
+     * Logger instance.
+     */
+    Logger LOG = LoggerFactory.getLogger(IGridLinkedItem.class);
+
+    /**
      * The instance of an {@link IGridLinkableHandler}. Used during the registration process.
      */
     IGridLinkableHandler LINKABLE_HANDLER = new LinkableHandler();
+
+    /**
+     * Tag used to read/write linked global position.
+     */
+    String TAG_ACCESS_POINT_POS = "accessPoint";
 
     /**
      * Helper function to retrieve the position of the node to which this item is linked from the data component.
@@ -40,12 +55,21 @@ public interface IGridLinkedItem {
      * @return The global position of the linked grid. Null if unlinked.
      */
     default @Nullable GlobalPos getLinkedPosition(ItemStack item) {
-        return item.get(AEComponents.WIRELESS_LINK_TARGET);
+        CompoundTag tag = item.getTag();
+        if (tag != null && tag.contains(TAG_ACCESS_POINT_POS, Tag.TAG_COMPOUND)) {
+            return GlobalPos.CODEC
+                    .decode(NbtOps.INSTANCE, tag.get(TAG_ACCESS_POINT_POS))
+                    .resultOrPartial(Util.prefix("Linked position", LOG::error))
+                    .map(Pair::getFirst)
+                    .orElse(null);
+        } else {
+            return null;
+        }
     }
 
     /**
      * Helper function to retrieve the grid to which this item is linked. <br>
-     * Version of {@link #getLinkedGrid(ItemStack, Level, Consumer)} that ignores the errors.
+     * Version of {@link #getLinkedGrid(ItemStack, Level, Player)} that ignores the errors.
      * @param stack The relative item stack.
      * @param level The level.
      * @return The linked grid. Null if unlinked.
@@ -56,63 +80,48 @@ public interface IGridLinkedItem {
 
     /**
      * Helper function to retrieve the grid to which this item is linked.
-     * @param stack The relative item stack.
+     * @param item The relative item stack.
      * @param level The level.
-     * @param errorConsumer The function used to return erros if any.
+     * @param sendMessagesTo The player to send messages to.
      * @return The linked grid. Null if unlinked.
      */
-    default @Nullable IGrid getLinkedGrid(ItemStack stack, Level level, @Nullable Consumer<Component> errorConsumer) {
-        if (level instanceof ServerLevel serverLevel) {
-            GlobalPos linkedPos = this.getLinkedPosition(stack);
-            if (linkedPos == null) {
-                if (errorConsumer != null) {
-                    errorConsumer.accept(PlayerMessages.DeviceNotLinked.text());
-                }
-
-                return null;
-            } else {
-                ServerLevel linkedLevel = serverLevel.getServer().getLevel(linkedPos.dimension());
-                if (linkedLevel == null) {
-                    if (errorConsumer != null) {
-                        errorConsumer.accept(PlayerMessages.LinkedNetworkNotFound.text());
-                    }
-
-                    return null;
-                } else {
-                    BlockEntity be = Platform.getTickingBlockEntity(linkedLevel, linkedPos.pos());
-                    if (be instanceof IWirelessAccessPoint accessPoint) {
-                        IGrid grid = accessPoint.getGrid();
-                        if (grid == null && errorConsumer != null) {
-                            errorConsumer.accept(PlayerMessages.LinkedNetworkNotFound.text());
-                        }
-
-                        return grid;
-                    } else {
-                        if (errorConsumer != null) {
-                            errorConsumer.accept(PlayerMessages.LinkedNetworkNotFound.text());
-                        }
-
-                        return null;
-                    }
-                }
-            }
-        } else {
+    default IGrid getLinkedGrid(ItemStack item, Level level, @Nullable Player sendMessagesTo) {
+        if (!(level instanceof ServerLevel serverLevel)) {
             return null;
         }
+
+        var linkedPos = getLinkedPosition(item);
+        if (linkedPos == null) {
+            if (sendMessagesTo != null) {
+                sendMessagesTo.displayClientMessage(PlayerMessages.DeviceNotLinked.text(), true);
+            }
+            return null;
+        }
+
+        var linkedLevel = serverLevel.getServer().getLevel(linkedPos.dimension());
+        if (linkedLevel == null) {
+            if (sendMessagesTo != null) {
+                sendMessagesTo.displayClientMessage(PlayerMessages.LinkedNetworkNotFound.text(), true);
+            }
+            return null;
+        }
+
+        var be = Platform.getTickingBlockEntity(linkedLevel, linkedPos.pos());
+        if (!(be instanceof IWirelessAccessPoint accessPoint)) {
+            if (sendMessagesTo != null) {
+                sendMessagesTo.displayClientMessage(PlayerMessages.LinkedNetworkNotFound.text(), true);
+            }
+            return null;
+        }
+
+        var grid = accessPoint.getGrid();
+        if (grid == null) {
+            if (sendMessagesTo != null) {
+                sendMessagesTo.displayClientMessage(PlayerMessages.LinkedNetworkNotFound.text(), true);
+            }
+        }
+        return grid;
     }
-
-    /**
-     * Interface for implementers to add behavior after the linking process of the item.
-     * @param itemStack The item stack being linked.
-     * @param pos The global position being linked to.
-     */
-    default void onLink(ItemStack itemStack, GlobalPos pos) {}
-
-    /**
-     * Interface for implementers to add behavior before the unlinking process of the item.
-     * @param itemStack The item stack being unlinked.
-     */
-    default void onUnlink(ItemStack itemStack) {}
 
     /**
      * Inner implementation of the {@link IGridLinkableHandler}.
@@ -123,17 +132,13 @@ public interface IGridLinkedItem {
         }
 
         public void link(ItemStack itemStack, GlobalPos pos) {
-            itemStack.set(AEComponents.WIRELESS_LINK_TARGET, pos);
-            if (itemStack.getItem() instanceof IGridLinkedItem item) {
-                item.onLink(itemStack, pos);
-            }
+            GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, pos).result().ifPresent(tag -> itemStack
+                    .getOrCreateTag()
+                    .put(TAG_ACCESS_POINT_POS, tag));
         }
 
         public void unlink(ItemStack itemStack) {
-            if (itemStack.getItem() instanceof IGridLinkedItem item) {
-                item.onUnlink(itemStack);
-            }
-            itemStack.remove(AEComponents.WIRELESS_LINK_TARGET);
+            itemStack.removeTagKey(TAG_ACCESS_POINT_POS);
         }
     }
 }

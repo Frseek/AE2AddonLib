@@ -1,17 +1,15 @@
 package net.pedroksl.ae2addonlib.datagen;
 
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
-import net.pedroksl.ae2addonlib.core.AE2AddonLib;
-
-import appeng.datagen.providers.models.AE2ModelProvider;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.pedroksl.ae2addonlib.AE2AddonLib;
 
 /**
  * Datagen class used to generate the lib's language files.
  */
 @SuppressWarnings("unused")
-@EventBusSubscriber(modid = AE2AddonLib.MOD_ID)
+@Mod.EventBusSubscriber(modid = AE2AddonLib.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class DataGen {
 
     /**
@@ -19,16 +17,13 @@ public class DataGen {
      * @param event The {@link GatherDataEvent}.
      */
     @SubscribeEvent
-    public static void onGatherData(GatherDataEvent.Client event) {
+    public static void onGatherData(GatherDataEvent event) {
         var gen = event.getGenerator();
-
         var out = gen.getPackOutput();
-        var pack = gen.getVanillaPack(true);
-
+        var fileHelper = event.getExistingFileHelper();
+        var lookup = event.getLookupProvider();
         var languageProvider = new LibLanguageProvider(out);
 
-        pack.addProvider(AE2ModelProvider.create(AE2AddonLib.MOD_ID, TestModelProvider::new));
-
-        pack.addProvider(packOutput -> languageProvider);
+        gen.addProvider(event.includeClient(), languageProvider);
     }
 }

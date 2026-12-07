@@ -12,20 +12,20 @@ license="${mod_license}"
     description='''${mod_description}'''
 
 [[dependencies.${mod_id}]] #optional
-    modId="neoforge" #mandatory
-    type="required" #mandatory
-    versionRange="${neoforge_version_range}" #mandatory
+    modId="neoforge"
+    mandatory=true
+    versionRange="[${neo_version},)"
     ordering="NONE"
     side="BOTH"
 [[dependencies.${mod_id}]]
     modId="minecraft"
-    type="required"
-    versionRange="${minecraft_version}"
+    mandatory=true
+    versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
 [[dependencies.${mod_id}]]
     modId="ae2"
-    type="required"
-    versionRange="${ae2_version}"
+    mandatory=true
+    versionRange="[17.0.0,)"
     ordering="AFTER"
     side="BOTH"

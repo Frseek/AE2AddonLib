@@ -1,25 +1,19 @@
 package net.pedroksl.ae2addonlib.recipes;
 
-import java.util.function.Predicate;
-
-import com.google.common.primitives.Ints;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonSyntaxException;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
-import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.Nullable;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.crafting.FluidIngredient;
-
-import appeng.api.stacks.AEFluidKey;
-import appeng.api.stacks.AEItemKey;
-import appeng.api.stacks.GenericStack;
 
 /**
  * Class used to define an {@link Ingredient} with an amount.
@@ -27,7 +21,7 @@ import appeng.api.stacks.GenericStack;
  * @param <T> Class of the Ingredient Type.
  * @param <P> Class of the Stack Type.
  */
-public abstract class IngredientStack<T extends Predicate<P>, P> {
+public abstract class IngredientStack<T, P> {
     /**
      * The inner ingredient of this ingredient stack.
      */
@@ -48,7 +42,7 @@ public abstract class IngredientStack<T extends Predicate<P>, P> {
      * @return The converted ingredient.
      */
     public static Item of(ItemStack stack) {
-        return new Item(Ingredient.of(stack.getItem()), stack.getCount());
+        return new Item(Ingredient.of(stack), stack.getCount());
     }
 
     /**
@@ -67,17 +61,7 @@ public abstract class IngredientStack<T extends Predicate<P>, P> {
      * @return The converted ingredient.
      */
     public static Fluid of(FluidStack stack) {
-        return new Fluid(stack);
-    }
-
-    /**
-     * Fluid ingredient factory. Creates an ingredient from a {@link FluidIngredient} and an amount.
-     * @param ingredient The ingredient to convert.
-     * @param amount The amount of the ingredient.
-     * @return The converted ingredient.
-     */
-    public static Fluid of(FluidIngredient ingredient, int amount) {
-        return new Fluid(ingredient, amount);
+        return new Fluid(stack.getFluid(), stack.getAmount());
     }
 
     /**
@@ -97,40 +81,21 @@ public abstract class IngredientStack<T extends Predicate<P>, P> {
     }
 
     /**
-     * Tests the input stack for a match with the ingredient.
-     * @param stack The stack to test.
-     */
-    @SuppressWarnings("unchecked")
-    @Contract("null -> false")
-    public boolean test(Object stack) {
-        if (stack == null) {
-            return false;
-        }
-        return this.ingredient.test((P) stack);
-    }
-
-    /**
-     * Tests the input stack for a match with the ingredient.
-     * @param stack The stack to test.
-     */
-    public abstract boolean test(GenericStack stack);
-
-    /**
      * Consumes the amount based on the input stack.
      * @param stack The stack to consume.
      */
     @SuppressWarnings("unchecked")
-    public void consume(Object stack) {
+    public void consume(P stack) {
         if (this.amount <= 0) {
             return;
         }
-        if (this.ingredient.test((P) stack)) {
-            int from = getStackAmount((P) stack);
+        if (this.test(stack)) {
+            int from = getStackAmount(stack);
             if (from > this.amount) {
-                setStackAmount((P) stack, from - this.amount);
+                setStackAmount(stack, from - this.amount);
                 this.amount = 0;
             } else {
-                setStackAmount((P) stack, 0);
+                setStackAmount(stack, 0);
                 this.amount -= from;
             }
         }
@@ -143,6 +108,13 @@ public abstract class IngredientStack<T extends Predicate<P>, P> {
     public boolean isEmpty() {
         return this.amount <= 0;
     }
+
+    /**
+     * Test if the input stack is the same as the ingredient's.
+     * @param obj The input stack.
+     * @return If the stacks match.
+     */
+    public abstract boolean test(P obj);
 
     /**
      * Get a copy of this {@link IngredientStack} for use in recipes.
@@ -175,7 +147,13 @@ public abstract class IngredientStack<T extends Predicate<P>, P> {
      * Writes the ingredient stack to a buffer.
      * @param buffer The buffer to write to.
      */
-    public abstract void toNetwork(RegistryFriendlyByteBuf buffer);
+    public abstract void toNetwork(FriendlyByteBuf buffer);
+
+    /**
+     * Write the ingredient stack to a json element.
+     * @return The json element.
+     */
+    public abstract JsonElement toJson();
 
     /**
      * Helper class that defines an {@link IngredientStack} that handles items.
@@ -185,16 +163,9 @@ public abstract class IngredientStack<T extends Predicate<P>, P> {
         /**
          * The codec used to read/write this ingredient stack.
          */
-        public static final Codec<Item> CODEC = RecordCodecBuilder.create(builder -> builder.group(
-                        Ingredient.CODEC.fieldOf("ingredient").forGetter(i -> i.ingredient),
-                        ExtraCodecs.POSITIVE_INT.optionalFieldOf("amount", 1).forGetter(i -> i.amount))
-                .apply(builder, Item::new));
-
-        /**
-         * The stream codec used to read/write this ingredient stack to a buffer.
-         */
-        public static final StreamCodec<RegistryFriendlyByteBuf, Item> STREAM_CODEC = StreamCodec.composite(
-                Ingredient.CONTENTS_STREAM_CODEC, f -> f.ingredient, ByteBufCodecs.INT, f -> f.amount, Item::new);
+        public static final Codec<Item> CODEC = RecordCodecBuilder.create(
+                builder -> builder.group(ExtraCodecs.JSON.fieldOf("item").forGetter(Item::toJson))
+                        .apply(builder, Item::fromJson));
 
         /**
          * Constructor for an Item Ingredient Stack.
@@ -206,23 +177,18 @@ public abstract class IngredientStack<T extends Predicate<P>, P> {
         }
 
         @Override
+        public boolean test(ItemStack stack) {
+            return this.ingredient.test(stack);
+        }
+
+        @Override
         public Item sample() {
             return new Item(this.ingredient, this.amount);
         }
 
         @Override
         public boolean checkType(Object obj) {
-            return obj instanceof ItemStack || (obj instanceof GenericStack gen && gen.what() instanceof AEItemKey);
-        }
-
-        @Override
-        public boolean test(GenericStack stack) {
-            if (!checkType(stack)) {
-                return false;
-            }
-
-            ItemStack s = ((AEItemKey) stack.what()).toStack(Ints.saturatedCast(stack.amount()));
-            return this.ingredient.test(s);
+            return obj instanceof ItemStack;
         }
 
         @Override
@@ -236,46 +202,83 @@ public abstract class IngredientStack<T extends Predicate<P>, P> {
         }
 
         @Override
-        public void toNetwork(RegistryFriendlyByteBuf buffer) {
-            Ingredient.CONTENTS_STREAM_CODEC.encode(buffer, this.ingredient);
+        public void toNetwork(FriendlyByteBuf buffer) {
+            this.ingredient.toNetwork(buffer);
             buffer.writeInt(this.amount);
+        }
+
+        @Override
+        public JsonElement toJson() {
+            JsonObject json = new JsonObject();
+            json.add("ingredient", this.ingredient.toJson());
+            json.addProperty("amount", this.amount);
+            return json;
+        }
+
+        /**
+         * Reads an Item Ingredient Stack from a buffer.
+         * @param buffer The buffer to read.
+         * @return The ingredient stack.
+         */
+        public static Item fromNetwork(FriendlyByteBuf buffer) {
+            var ingredient = Ingredient.fromNetwork(buffer);
+            var amount = buffer.readInt();
+            return new Item(ingredient, amount);
+        }
+
+        /**
+         * Reads an Item Ingredient Stack from a json element.
+         * @param json The json element to read.
+         * @return The ingredient stack.
+         */
+        public static Item fromJson(@Nullable JsonElement json) {
+            if (json != null && !json.isJsonNull()) {
+                if (json.isJsonObject()) {
+                    var jsonObj = json.getAsJsonObject();
+                    var ingredient = Ingredient.fromJson(jsonObj.get("ingredient"), false);
+                    var amount = jsonObj.get("amount").getAsInt();
+                    return new Item(ingredient, amount);
+                } else {
+                    throw new JsonSyntaxException("Expected item to be object");
+                }
+            } else {
+                throw new JsonSyntaxException("Item cannot be null");
+            }
         }
     }
 
     /**
      * Helper class that defines an {@link IngredientStack} that handles fluids.
      */
-    public static class Fluid extends IngredientStack<FluidIngredient, FluidStack> {
+    public static class Fluid extends IngredientStack<net.minecraft.world.level.material.Fluid, FluidStack> {
 
         /**
          * The codec used to read/write this ingredient stack.
          */
-        public static final Codec<Fluid> CODEC = RecordCodecBuilder.create(builder -> builder.group(
-                        FluidIngredient.CODEC.fieldOf("ingredient").forGetter(f -> f.ingredient),
-                        ExtraCodecs.POSITIVE_INT.optionalFieldOf("amount", 1).forGetter(f -> f.amount))
-                .apply(builder, Fluid::new));
-
-        /**
-         * The stream codec used to read/write this ingredient stack to a buffer.
-         */
-        public static final StreamCodec<RegistryFriendlyByteBuf, Fluid> STREAM_CODEC = StreamCodec.composite(
-                FluidIngredient.STREAM_CODEC, f -> f.ingredient, ByteBufCodecs.INT, f -> f.amount, Fluid::new);
-
-        /**
-         * Constructor for a Fluid Ingredient Stack from a {@link FluidStack}.
-         * @param ingredient The fluid ingredient of this stack.
-         * @param amount The amount of the ingredient.
-         */
-        public Fluid(FluidIngredient ingredient, int amount) {
-            super(ingredient, amount);
-        }
+        public static final Codec<Fluid> CODEC = RecordCodecBuilder.create(
+                builder -> builder.group(FluidStack.CODEC.fieldOf("fluidStack").forGetter(Fluid::getStack))
+                        .apply(builder, Fluid::new));
 
         /**
          * Constructor for a Fluid Ingredient Stack from a {@link FluidStack}.
          * @param stack The stack of this ingredient stack.
          */
         public Fluid(FluidStack stack) {
-            super(FluidIngredient.of(stack.getFluid()), stack.getAmount());
+            super(stack.getFluid(), stack.getAmount());
+        }
+
+        /**
+         * Constructor for a Fluid Ingredient Stack.
+         * @param fluid The ingredient of this ingredient stack.
+         * @param amount The amount of this ingredient stack.
+         */
+        public Fluid(net.minecraft.world.level.material.Fluid fluid, int amount) {
+            super(fluid, amount);
+        }
+
+        @Override
+        public boolean test(FluidStack stack) {
+            return this.ingredient == stack.getFluid();
         }
 
         @Override
@@ -285,17 +288,7 @@ public abstract class IngredientStack<T extends Predicate<P>, P> {
 
         @Override
         public boolean checkType(Object obj) {
-            return obj instanceof FluidStack || (obj instanceof GenericStack gen && gen.what() instanceof AEFluidKey);
-        }
-
-        @Override
-        public boolean test(GenericStack stack) {
-            if (!checkType(stack)) {
-                return false;
-            }
-
-            FluidStack f = ((AEFluidKey) stack.what()).toStack(Ints.saturatedCast(stack.amount()));
-            return this.ingredient.test(f);
+            return obj instanceof FluidStack;
         }
 
         @Override
@@ -308,9 +301,40 @@ public abstract class IngredientStack<T extends Predicate<P>, P> {
             stack.setAmount(amount);
         }
 
+        /**
+         * Creates a new {@link FluidStack} using this class' components.
+         * @return The fluid stack.
+         */
+        public FluidStack getStack() {
+            return new FluidStack(this.ingredient, this.amount);
+        }
+
         @Override
-        public void toNetwork(RegistryFriendlyByteBuf buffer) {
+        public void toNetwork(FriendlyByteBuf buffer) {
             buffer.writeJsonWithCodec(CODEC, this);
+        }
+
+        @Override
+        public JsonElement toJson() {
+            return CODEC.encodeStart(JsonOps.INSTANCE, this).result().get().getAsJsonObject();
+        }
+
+        /**
+         * Reads a Fluid Ingredient Stack from a buffer.
+         * @param buffer The buffer to read.
+         * @return The ingredient stack.
+         */
+        public static Fluid fromNetwork(FriendlyByteBuf buffer) {
+            return buffer.readJsonWithCodec(CODEC);
+        }
+
+        /**
+         * Reads a Fluid Ingredient Stack from a json element.
+         * @param json The json element to read.
+         * @return The ingredient stack.
+         */
+        public static Fluid fromJson(@Nullable JsonElement json) {
+            return CODEC.parse(JsonOps.INSTANCE, json).result().get();
         }
     }
 }

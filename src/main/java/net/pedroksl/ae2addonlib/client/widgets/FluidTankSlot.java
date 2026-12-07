@@ -6,37 +6,41 @@ import org.lwjgl.glfw.GLFW;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.transfer.fluid.FluidUtil;
-import net.pedroksl.ae2addonlib.core.network.serverPacket.FluidTankItemUsePacket;
+import net.neoforged.fml.ModList;
 import net.pedroksl.ae2addonlib.datagen.LibText;
+import net.pedroksl.ae2addonlib.network.LibNetworkHandler;
+import net.pedroksl.ae2addonlib.network.serverPacket.FluidTankItemUsePacket;
+import net.pedroksl.ae2addonlib.util.Colors;
 
 import appeng.api.stacks.AmountFormat;
 import appeng.api.stacks.GenericStack;
 import appeng.client.gui.AEBaseScreen;
-import appeng.client.gui.style.Blitter;
 import appeng.core.localization.Tooltips;
 
 /**
  * A fluid tank slot. This slot must be constructed in the screen class, which must implement the {@link net.pedroksl.ae2addonlib.api.IFluidTankScreen} interface.
- * That screen needs to be linked to a menu that implements the {@link net.neoforged.neoforge.fluids.capability.IFluidHandler} interface.
+ * That screen needs to be linked to a menu that implements the {@link net.pedroksl.ae2addonlib.api.IFluidTankHandler} interface.
  * The two interfaces provide functionality to handle item use and playing sounds.
  */
 public class FluidTankSlot extends AbstractWidget {
 
     private final AbstractContainerScreen<?> screen;
     private TextureAtlasSprite fluidTexture;
-    private int fluidTint = -1;
     private FluidStack content = FluidStack.EMPTY;
     private final int maxLevel;
     private boolean disableRender = false;
@@ -64,41 +68,87 @@ public class FluidTankSlot extends AbstractWidget {
     }
 
     @Override
-    public void onClick(@NotNull MouseButtonEvent event, boolean doubleClick) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (this.active && this.visible) {
+            if (this.isValidClickButton(button)) {
+                boolean flag = this.clicked(mouseX, mouseY);
+                if (flag) {
+                    this.playDownSound(Minecraft.getInstance().getSoundManager());
+                    handleClick(mouseX, mouseY, button);
+                    return true;
+                }
+            }
+
+            return false;
+        } else {
+            return false;
+        }
+    }
+
+    private void handleClick(double mouseX, double mouseY, int button) {
         var stack = screen.getMenu().getCarried();
-        if (isValidClickButton(event.button()) && !stack.isEmpty()) {
-            if (!stack.isEmpty()) {
-                FluidStack fluidStack = FluidUtil.getFirstStackContained(stack);
-                if (fluidStack.is(this.content.getFluid()) || fluidStack.isEmpty() || this.content.isEmpty()) {
+        if (!stack.isEmpty()) {
+            var cap = stack.getCapability(Capabilities.FluidHandler.ITEM);
+            if (cap != null) {
+                FluidStack fluidStack = cap.getFluidInTank(0);
+                if (fluidStack.getFluid() == this.content.getFluid()
+                        || fluidStack.isEmpty()
+                        || this.content.isEmpty()) {
                     var actualButton = screen instanceof AEBaseScreen<?> baseScreen
                             ? (baseScreen.isHandlingRightClick() ? 1 : 0)
-                            : event.button();
-                    ClientPacketDistributor.sendToServer(new FluidTankItemUsePacket(this.index, actualButton));
+                            : button;
+                    LibNetworkHandler.INSTANCE.sendToServer(new FluidTankItemUsePacket(this.index, actualButton));
                 }
             }
         }
     }
 
+    @Override
+    public void playDownSound(@NotNull SoundManager handler) {}
+
+    /**
+     * Plays sounds depending on if the fluid was inserted or extracted.
+     * @param isInsert If the fluid was inserted or extracted.
+     */
+    public static void playDownSound(boolean isInsert) {
+        var handler = Minecraft.getInstance().getSoundManager();
+        if (isInsert) {
+            handler.play(SimpleSoundInstance.forUI(SoundEvents.BUCKET_EMPTY, 1.0F, 1.0F));
+        } else {
+            handler.play(SimpleSoundInstance.forUI(SoundEvents.BUCKET_FILL, 1.0F, 1.0F));
+        }
+    }
+
+    @Override
     public boolean isValidClickButton(int button) {
         return button == GLFW.GLFW_MOUSE_BUTTON_LEFT || button == GLFW.GLFW_MOUSE_BUTTON_RIGHT;
     }
 
     @Override
-    protected void extractWidgetRenderState(
-            GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+    protected void renderWidget(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
         if (content == null || fluidTexture == null || this.disableRender) return;
 
-        int fluidHeight = (int) (content.getAmount() / 1000f / maxLevel * this.height);
+        var color = Colors.ofArgb(
+                IClientFluidTypeExtensions.of(this.content.getFluid()).getTintColor());
+        guiGraphics.setColor(color.r(), color.g(), color.b(), color.a());
+
+        float levels = content.getAmount() / 1000f / maxLevel;
+        var usedY = (int) Math.ceil(levels * this.height);
+
+        float tiles = (float) usedY / this.width;
+
         var currentY = this.getY() + this.height;
-        while (fluidHeight > 0) {
-            int currentHeight = Math.min(this.width, fluidHeight);
-            currentY -= currentHeight;
-            Blitter.sprite(this.fluidTexture)
-                    .dest(this.getX(), currentY, this.width, currentHeight)
-                    .colorRgb(this.fluidTint)
-                    .blit(guiGraphics);
-            fluidHeight -= currentHeight;
+        for (var x = 0; x < tiles; x++) {
+            if (tiles - x > 1) {
+                var size = this.width;
+                guiGraphics.blit(this.getX(), currentY - size, 0, size, size, this.fluidTexture);
+                currentY -= size;
+            } else {
+                var size = (int) Math.ceil((tiles - x) * this.width);
+                guiGraphics.blit(this.getX(), currentY - size, 0, this.width, size, this.fluidTexture);
+            }
         }
+        guiGraphics.setColor(1, 1, 1, 1);
     }
 
     @Override
@@ -123,18 +173,11 @@ public class FluidTankSlot extends AbstractWidget {
         updateTooltip(fluidStack);
 
         if (updateTexture && !this.content.isEmpty()) {
-            var fluidModel = Minecraft.getInstance()
-                    .getModelManager()
-                    .getFluidStateModelSet()
-                    .get(this.content.getFluid().defaultFluidState());
-
-            this.fluidTexture = fluidModel.stillMaterial().sprite();
-
-            this.fluidTint = -1;
-            var tintSource = fluidModel.fluidTintSource();
-            if (tintSource != null) {
-                this.fluidTint = tintSource.colorAsStack(fluidStack);
-            }
+            IClientFluidTypeExtensions properties = IClientFluidTypeExtensions.of(this.content.getFluid());
+            ResourceLocation texture = properties.getStillTexture(this.content);
+            this.fluidTexture = Minecraft.getInstance()
+                    .getTextureAtlas(InventoryMenu.BLOCK_ATLAS)
+                    .apply(texture);
         }
     }
 
@@ -150,7 +193,7 @@ public class FluidTankSlot extends AbstractWidget {
         var genericStack = GenericStack.fromFluidStack(content);
         if (genericStack != null) {
             setTooltip(Tooltip.create(Tooltips.of(
-                    stack.getHoverName(),
+                    stack.getDisplayName(),
                     Component.literal("\n"),
                     LibText.TankAmount.text(
                                     genericStack.what().formatAmount(genericStack.amount(), AmountFormat.SLOT),

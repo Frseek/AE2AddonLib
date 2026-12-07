@@ -2,10 +2,8 @@ package net.pedroksl.ae2addonlib.gui;
 
 import java.util.Objects;
 import java.util.function.Consumer;
+import javax.annotation.Nullable;
 
-import org.jetbrains.annotations.Nullable;
-
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -19,9 +17,8 @@ import appeng.menu.AEBaseMenu;
 import appeng.menu.ISubMenu;
 import appeng.menu.MenuOpener;
 import appeng.menu.SlotSemantics;
-import appeng.menu.guisync.ClientActionKey;
 import appeng.menu.guisync.GuiSync;
-import appeng.menu.locator.MenuHostLocator;
+import appeng.menu.locator.MenuLocator;
 import appeng.menu.slot.InaccessibleSlot;
 import appeng.util.inv.AppEngInternalInventory;
 
@@ -33,7 +30,7 @@ public class SetAmountMenu extends AEBaseMenu implements ISubMenu {
 
     private final ISubMenuHost host;
 
-    private static final ClientActionKey<Long> ACTION_SET_STOCK_AMOUNT = new ClientActionKey<>("setStockAmount");
+    private static final String ACTION_SET_STOCK_AMOUNT = "setStockAmount";
     private GenericStack stack;
     private Consumer<GenericStack> consumer;
     private final Slot itemSlot;
@@ -71,7 +68,7 @@ public class SetAmountMenu extends AEBaseMenu implements ISubMenu {
         this.itemSlot = new InaccessibleSlot(new AppEngInternalInventory(1), 0);
         this.addSlot(this.itemSlot, SlotSemantics.MACHINE_OUTPUT);
 
-        registerClientAction(ACTION_SET_STOCK_AMOUNT, ByteBufCodecs.LONG, this::confirm);
+        registerClientAction(ACTION_SET_STOCK_AMOUNT, Long.class, this::confirm);
     }
 
     @Override
@@ -88,7 +85,7 @@ public class SetAmountMenu extends AEBaseMenu implements ISubMenu {
      * @param consumer A method to be run after the user selects the desired amount.
      */
     public static void open(
-            ServerPlayer player, MenuHostLocator locator, GenericStack stack, Consumer<GenericStack> consumer) {
+            ServerPlayer player, MenuLocator locator, GenericStack stack, Consumer<GenericStack> consumer) {
         open(player, locator, stack, consumer, null, -1);
     }
 
@@ -104,7 +101,7 @@ public class SetAmountMenu extends AEBaseMenu implements ISubMenu {
      */
     public static void open(
             ServerPlayer player,
-            MenuHostLocator locator,
+            MenuLocator locator,
             GenericStack stack,
             Consumer<GenericStack> consumer,
             ISetAmountMenuHost menuToReturnTo,

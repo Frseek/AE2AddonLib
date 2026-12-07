@@ -1,33 +1,27 @@
 package net.pedroksl.ae2addonlib.registry;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.BiFunction;
-import java.util.function.Function;
+import java.util.function.Supplier;
+import javax.annotation.Nullable;
 
 import com.mojang.logging.LogUtils;
 
-import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.pedroksl.ae2addonlib.registry.helpers.LibBlockDefinition;
+import net.pedroksl.ae2addonlib.registry.helpers.LibItemDefinition;
 
 import appeng.block.AEBaseBlock;
 import appeng.block.AEBaseBlockItem;
-import appeng.core.definitions.BlockDefinition;
-import appeng.core.definitions.ItemDefinition;
 
 /**
  * <p>Class responsible for the registering of blocks.</p>
@@ -38,8 +32,8 @@ import appeng.core.definitions.ItemDefinition;
 public class BlockRegistry {
     private static final Logger LOG = LogUtils.getLogger();
 
-    private static final Map<String, DeferredRegister.Blocks> DRMap = new HashMap<>();
-    private static final Map<String, List<BlockDefinition<?>>> BLOCKS = new HashMap<>();
+    private static final Map<String, DeferredRegister<Block>> DRMap = new HashMap<>();
+    private static final Map<String, List<LibBlockDefinition<?>>> BLOCKS = new HashMap<>();
     private final String modId;
 
     /**
@@ -48,17 +42,17 @@ public class BlockRegistry {
      * @param modId The MOD_ID of the mod creating this instance.
      */
     public BlockRegistry(String modId) {
-        if (DRMap.containsKey(modId) && FMLEnvironment.getDist().isClient()) {
+        if (DRMap.containsKey(modId) && FMLEnvironment.dist.isClient()) {
             LOG.error("Tried to initialize BlockRegistry on Client Dist with mod id {}", modId);
             throw new IllegalStateException();
         }
 
         this.modId = modId;
-        DRMap.put(modId, DeferredRegister.createBlocks(modId));
+        DRMap.put(modId, DeferredRegister.create(BuiltInRegistries.BLOCK, modId));
         BLOCKS.put(modId, new ArrayList<>());
     }
 
-    static DeferredRegister.Blocks getDR(String modId) {
+    static DeferredRegister<Block> getDR(String modId) {
         var dr = DRMap.getOrDefault(modId, null);
         if (dr == null) {
             LOG.error("Tried to access uninitialized deferred register with mod id {}", modId);
@@ -69,60 +63,61 @@ public class BlockRegistry {
 
     /**
      * Non-static version of {@link #getBlocks(String)}.
-     * @return A list containing all registered {@link BlockDefinition}s.
+     * @return A list containing all registered {@link LibBlockDefinition}s.
      */
-    public List<BlockDefinition<?>> getBlocks() {
+    public List<LibBlockDefinition<?>> getBlocks() {
         return getBlocks(this.modId);
     }
 
     /**
      * Helper method to create a collection of all registered blocks.
      * @param modId The MOD_ID of the requesting mod.
-     * @return A list containing all registered {@link BlockDefinition}s.
+     * @return A list containing all registered {@link LibBlockDefinition}s.
      */
-    public static List<BlockDefinition<?>> getBlocks(String modId) {
+    public static List<LibBlockDefinition<?>> getBlocks(String modId) {
         return Collections.unmodifiableList(BLOCKS.getOrDefault(modId, new ArrayList<>()));
     }
 
     /**
-     * Overload of {@link #block(String, Identifier, Function, BiFunction)} that passes in a null item factory
-     * for simple blocks that use the default {@link BlockItem}.
+     * Overload of {@link #block(String, String, String, Supplier, BiFunction)} that passes in a null item factory
+     * for simle blocks that use the default {@link BlockItem}.
+     * @param modId The MOD_ID of the requesting mod.
      * @param englishName Human-readable string to name the block. Can be used in a language provider to generate translations alonside {@link #getBlocks()}.
      * @param id The id of the registered block.
      * @param blockSupplier The constructor of the block.
      * @param <T> Block class that extended {@link Block}.
-     * @return The {@link BlockDefinition} containing all relevant information for this block.
+     * @return The {@link LibBlockDefinition} containing all relevant information for this block.
      */
-    protected static <T extends Block> BlockDefinition<T> block(
-            String englishName, Identifier id, Function<Properties, T> blockSupplier) {
-        return block(englishName, id, blockSupplier, null);
+    protected static <T extends Block> LibBlockDefinition<T> block(
+            String modId, String englishName, String id, Supplier<T> blockSupplier) {
+        return block(modId, englishName, id, blockSupplier, null);
     }
 
     /**
      * Complete block registration method for blocks with a custom item.
+     * @param modId The MOD_ID of the requesting mod.
      * @param englishName Human-readable string to name the block. Can be used in a language provider to generate translations alongside {@link #getBlocks()}.
      * @param id The id of the registered block.
      * @param blockSupplier The constructor of the block.
      * @param itemFactory The item construction factory.
      * @param <T> Block class that extends {@link Block}.
-     * @return The {@link BlockDefinition} containing all relevant information for this block.
+     * @return The {@link LibBlockDefinition} containing all relevant information for this block.
      */
-    protected static <T extends Block> BlockDefinition<T> block(
+    protected static <T extends Block> LibBlockDefinition<T> block(
+            String modId,
             String englishName,
-            Identifier id,
-            Function<Properties, T> blockSupplier,
+            String id,
+            Supplier<T> blockSupplier,
             @Nullable BiFunction<Block, Item.Properties, BlockItem> itemFactory) {
-        var modId = id.getNamespace();
-        var deferredBlock = getDR(modId).registerBlock(id.getPath(), blockSupplier);
-        var deferredItem = ItemRegistry.getDR(modId).register(id.getPath(), () -> {
+        var deferredBlock = getDR(modId).register(id, blockSupplier);
+        var deferredItem = ItemRegistry.getDR(modId).register(id, () -> {
             var block = deferredBlock.get();
-            var itemProperties = new Item.Properties()
-                    .setId(ResourceKey.create(Registries.ITEM, id))
-                    .useBlockDescriptionPrefix();
+            var itemProperties = new Item.Properties();
             if (itemFactory != null) {
-                var item = itemFactory.apply(block, itemProperties);
+                var item = itemFactory.apply(block, new Item.Properties());
                 if (item == null) {
-                    throw new IllegalArgumentException("BlockItem factory for " + id + " return null");
+                    var rl = new ResourceLocation(modId, id);
+                    throw new IllegalArgumentException("BlockItem factory for " + rl + " return null");
                 }
                 return item;
             } else if (block instanceof AEBaseBlock) {
@@ -132,8 +127,8 @@ public class BlockRegistry {
             }
         });
 
-        var itemDef = new ItemDefinition<>(englishName, deferredItem);
-        BlockDefinition<T> definition = new BlockDefinition<>(englishName, deferredBlock, itemDef);
+        var definition = new LibBlockDefinition<>(
+                englishName, deferredBlock, new LibItemDefinition<>(englishName, deferredItem));
         BLOCKS.get(modId).add(definition);
         return definition;
     }

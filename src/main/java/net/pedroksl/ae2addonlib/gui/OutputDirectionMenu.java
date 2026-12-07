@@ -9,18 +9,17 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
+import net.minecraft.world.phys.BlockHitResult;
 import net.pedroksl.ae2addonlib.api.IDirectionalOutputHost;
-import net.pedroksl.ae2addonlib.core.network.clientPacket.OutputDirectionUpdatePacket;
+import net.pedroksl.ae2addonlib.network.LibNetworkHandler;
+import net.pedroksl.ae2addonlib.network.clientPacket.OutputDirectionUpdatePacket;
 import net.pedroksl.ae2addonlib.registry.helpers.LibMenus;
 
 import appeng.api.orientation.RelativeSide;
 import appeng.menu.AEBaseMenu;
 import appeng.menu.ISubMenu;
 import appeng.menu.MenuOpener;
-import appeng.menu.guisync.ClientActionKey;
-import appeng.menu.locator.MenuHostLocator;
+import appeng.menu.locator.MenuLocator;
 
 /**
  * The menu for a {@link net.pedroksl.ae2addonlib.client.screens.OutputDirectionScreen}.
@@ -32,8 +31,8 @@ public class OutputDirectionMenu extends AEBaseMenu implements ISubMenu {
 
     private final IDirectionalOutputHost host;
 
-    private static final ClientActionKey<Void> CLEAR = new ClientActionKey<>("clearSides");
-    private static final ClientActionKey<RelativeSide> UPDATE_SIDES = new ClientActionKey<>("updateSides");
+    private static final String CLEAR = "clearSides";
+    private static final String UPDATE_SIDES = "updateSides";
 
     /**
      * Default constructor called when AE2 first initializes menus before configuring the instance.
@@ -58,7 +57,7 @@ public class OutputDirectionMenu extends AEBaseMenu implements ISubMenu {
         this.host = host;
 
         registerClientAction(CLEAR, this::clearSides);
-        registerClientAction(UPDATE_SIDES, NeoForgeStreamCodecs.enumCodec(RelativeSide.class), this::updateSideStatus);
+        registerClientAction(UPDATE_SIDES, RelativeSide.class, this::updateSideStatus);
     }
 
     @Override
@@ -72,7 +71,7 @@ public class OutputDirectionMenu extends AEBaseMenu implements ISubMenu {
      * @param locator The menu host locator.
      * @param allowedOutputs The initial value of the enabled/disabled outputs.
      */
-    public static void open(ServerPlayer player, MenuHostLocator locator, EnumSet<RelativeSide> allowedOutputs) {
+    public static void open(ServerPlayer player, MenuLocator locator, EnumSet<RelativeSide> allowedOutputs) {
         MenuOpener.open(LibMenus.OUTPUT_DIRECTION.get(), player, locator);
 
         if (player.containerMenu instanceof OutputDirectionMenu cca) {
@@ -88,7 +87,7 @@ public class OutputDirectionMenu extends AEBaseMenu implements ISubMenu {
      */
     public ItemStack getAdjacentBlock(RelativeSide side) {
         var dir = host.getOrientation().getSide(side);
-        BlockPos blockPos = host.getBlockPos().relative(dir);
+        BlockPos blockPos = host.getBlockPosition().relative(dir);
 
         Level level = getLevel();
         if (level == null) {
@@ -98,7 +97,11 @@ public class OutputDirectionMenu extends AEBaseMenu implements ISubMenu {
         BlockState blockState = level.getBlockState(blockPos);
         if (!blockState.isAir()) {
             return blockState.getCloneItemStack(
-                    blockPos.relative(dir.getOpposite()), level, false, this.getPlayerInventory().player);
+                    new BlockHitResult(
+                            blockPos.getCenter().relative(dir.getOpposite(), 0.5), dir.getOpposite(), blockPos, false),
+                    level,
+                    blockPos,
+                    this.getPlayerInventory().player);
         } else {
             return ItemStack.EMPTY;
         }
@@ -109,8 +112,8 @@ public class OutputDirectionMenu extends AEBaseMenu implements ISubMenu {
         super.broadcastChanges();
 
         if (isServerSide()) {
-            PacketDistributor.sendToPlayer(
-                    (ServerPlayer) getPlayer(), new OutputDirectionUpdatePacket(this.allowedOutputs));
+            LibNetworkHandler.INSTANCE.sendTo(
+                    new OutputDirectionUpdatePacket(this.allowedOutputs), (ServerPlayer) getPlayer());
         }
     }
 
@@ -156,7 +159,7 @@ public class OutputDirectionMenu extends AEBaseMenu implements ISubMenu {
         }
 
         this.getHost().updateOutputSides(allowedOutputs);
-        PacketDistributor.sendToPlayer(
-                (ServerPlayer) getPlayer(), new OutputDirectionUpdatePacket(this.allowedOutputs));
+        LibNetworkHandler.INSTANCE.sendTo(
+                new OutputDirectionUpdatePacket(this.allowedOutputs), (ServerPlayer) getPlayer());
     }
 }

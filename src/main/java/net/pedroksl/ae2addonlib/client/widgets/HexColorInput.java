@@ -10,7 +10,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.pedroksl.ae2addonlib.datagen.LibText;
-import net.pedroksl.ae2addonlib.util.Colors;
 
 import appeng.client.gui.style.ScreenStyle;
 import appeng.client.gui.widgets.ConfirmableTextField;
@@ -40,7 +39,8 @@ public class HexColorInput extends ConfirmableTextField {
 
         setBordered(false);
         setMaxLength(7);
-        setTextColor(Colors.WHITE.argb());
+        setTextColor(16777215);
+        setSelectionColor(-16777088);
         setVisible(true);
         setResponder(text -> this.validate());
         setOnConfirm(() -> {

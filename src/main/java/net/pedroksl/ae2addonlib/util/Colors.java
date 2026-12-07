@@ -2,13 +2,9 @@ package net.pedroksl.ae2addonlib.util;
 
 import java.awt.*;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-
 import org.jetbrains.annotations.NotNull;
 
-import net.minecraft.util.ARGB;
-import net.minecraft.util.ExtraCodecs;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 
 /**
@@ -102,10 +98,6 @@ public final class Colors {
      */
     public static final Colors BLUE = new Colors(0, 0, 255);
 
-    public static final Codec<Colors> CODEC = RecordCodecBuilder.create(
-            builder -> builder.group(ExtraCodecs.POSITIVE_INT.fieldOf("argb").forGetter(Colors::argb))
-                    .apply(builder, Colors::ofArgb));
-
     private final int red;
     private final int green;
     private final int blue;
@@ -151,6 +143,7 @@ public final class Colors {
 
     /**
      * Creates a new color using values from the HSV color space.
+     * All values are expected to be in the 0 - 1f range.
      * Assumes maximum alpha.
      * @param hue The color hue.
      * @param saturation The color saturation.
@@ -158,11 +151,12 @@ public final class Colors {
      * @return The constructed Colors instance.
      */
     public static Colors ofHsv(float hue, float saturation, float value) {
-        return ofArgb(Mth.hsvToArgb(hue - 0.5e-7f, saturation, value, 255));
+        return ofRgb(Mth.hsvToRgb(hue - 0.5e-7f, saturation, value));
     }
 
     /**
      * Creates a new color using values from the HSV color space.
+     * All values are expected to be in the 0 - 1f range.
      * @param hue The color hue.
      * @param saturation The color saturation.
      * @param value The color value.
@@ -170,7 +164,8 @@ public final class Colors {
      * @return The constructed Colors instance.
      */
     public static @NotNull Colors ofHsv(float hue, float saturation, float value, float alpha) {
-        return ofArgb(Mth.hsvToArgb(hue - 0.5e-7f, saturation, value, (int) alpha * 255));
+        int color = Mth.hsvToRgb(hue - 0.5e-7f, saturation, value);
+        return ofArgb(color | (int) (alpha * 255) << 24);
     }
 
     /**
@@ -210,7 +205,7 @@ public final class Colors {
      * @return The color in ARGB color space as an int value.
      */
     public int argb() {
-        return ARGB.color(this.alpha, this.red, this.green, this.blue);
+        return FastColor.ARGB32.color(this.alpha, this.red, this.green, this.blue);
     }
 
     /**
@@ -219,7 +214,7 @@ public final class Colors {
      * @return The color in ARGB color space as an int value.
      */
     public int argb(int alpha) {
-        return ARGB.color(alpha, this.red, this.green, this.blue);
+        return FastColor.ARGB32.color(alpha, this.red, this.green, this.blue);
     }
 
     /**
@@ -227,7 +222,7 @@ public final class Colors {
      * @return The color in RGB color space.
      */
     public int rgb() {
-        return ARGB.color(this.red, this.green, this.blue);
+        return this.red << 16 | this.green << 8 | this.blue;
     }
 
     /**

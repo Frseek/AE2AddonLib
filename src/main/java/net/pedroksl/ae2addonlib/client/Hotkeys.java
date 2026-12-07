@@ -2,18 +2,16 @@ package net.pedroksl.ae2addonlib.client;
 
 import java.util.HashMap;
 import java.util.Map;
-
-import org.jetbrains.annotations.Nullable;
+import java.util.function.Consumer;
+import javax.annotation.Nullable;
 
 import net.minecraft.client.KeyMapping;
-import net.minecraft.resources.Identifier;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-import net.pedroksl.ae2addonlib.core.network.serverPacket.AddonHotkeyPacket;
+import net.pedroksl.ae2addonlib.network.AddonPacket;
+import net.pedroksl.ae2addonlib.network.LibNetworkHandler;
+import net.pedroksl.ae2addonlib.network.serverPacket.AddonHotkeyPacket;
 import net.pedroksl.ae2addonlib.registry.HotkeyRegistry;
 
 import appeng.api.features.HotkeyAction;
-import appeng.core.network.ServerboundPacket;
 
 /**
  * <p>Client registry and holder class.</p>
@@ -24,7 +22,6 @@ public class Hotkeys {
 
     private static final Map<String, AddonHotkey> HOTKEYS = new HashMap<>();
     private final String modId;
-    private final KeyMapping.Category category;
     private boolean finalized;
 
     /**
@@ -33,7 +30,6 @@ public class Hotkeys {
      */
     public Hotkeys(String modId) {
         this.modId = modId;
-        this.category = new KeyMapping.Category(Identifier.fromNamespaceAndPath(modId, "category"));
     }
 
     private AddonHotkey createHotkey(String id) {
@@ -42,7 +38,8 @@ public class Hotkeys {
         if (finalized) {
             throw new IllegalStateException("Hotkey registration already finalized!");
         }
-        return new AddonHotkey(modId, id, new KeyMapping("key." + modId + "." + id, defaultHotkey, this.category));
+        return new AddonHotkey(
+                modId, id, new KeyMapping("key." + modId + "." + id, defaultHotkey, "key." + modId + ".category"));
     }
 
     private void registerHotkey(AddonHotkey hotkey) {
@@ -52,12 +49,11 @@ public class Hotkeys {
     /**
      * <p>Finalizes the hotkey registration on the client instance.</p>
      * This method adds all pre-registered hotkeys to the actual hotkey pool.
-     * @param event The key registering event: {@link net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent}.
+     * @param register The consumer of key mapping present in {@link net.minecraftforge.client.event.RegisterKeyMappingsEvent#register(KeyMapping)}.
      */
-    public void finalizeRegistration(RegisterKeyMappingsEvent event) {
-        event.registerCategory(this.category);
+    public void finalizeRegistration(Consumer<KeyMapping> register) {
         for (var value : HOTKEYS.values()) {
-            event.register(value.mapping());
+            register.accept(value.mapping());
         }
         finalized = true;
     }
@@ -73,7 +69,7 @@ public class Hotkeys {
 
     /**
      * Checks all registered hotkeys to see if they should be activated. This method should be called in the
-     * {@link net.neoforged.neoforge.client.event.ClientTickEvent.Post} event.
+     * {@link net.minecraftforge.event.TickEvent.ClientTickEvent} event.
      */
     public void checkHotkeys() {
         HOTKEYS.forEach((name, hotkey) -> hotkey.check());
@@ -101,8 +97,8 @@ public class Hotkeys {
          */
         public void check() {
             while (this.mapping().consumeClick()) {
-                ServerboundPacket message = new AddonHotkeyPacket(this);
-                ClientPacketDistributor.sendToServer(message);
+                AddonPacket message = new AddonHotkeyPacket(this);
+                LibNetworkHandler.INSTANCE.sendToServer(message);
             }
         }
     }

@@ -1,9 +1,7 @@
 package net.pedroksl.ae2addonlib.api;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.sounds.SoundEvents;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.pedroksl.ae2addonlib.client.widgets.FluidTankSlot;
 
 /**
  * Marks a screen as compatible with {@link net.pedroksl.ae2addonlib.client.widgets.FluidTankSlot}.
@@ -18,15 +16,10 @@ public interface IFluidTankScreen {
     void updateFluidTankContents(int index, FluidStack stack);
 
     /**
-     * Plays sounds depending on if the fluid was inserted or extracted.
-     * @param isInsert If the fluid was inserted or extracted.
+     * Method called when a successful interaction wants to play a sound on the client.
+     * @param isInsert Decides if the sound is of an insertion or extraction.
      */
-    static void playDownSound(boolean isInsert) {
-        var handler = Minecraft.getInstance().getSoundManager();
-        if (isInsert) {
-            handler.play(SimpleSoundInstance.forUI(SoundEvents.BUCKET_EMPTY, 1.0F, 1.0F));
-        } else {
-            handler.play(SimpleSoundInstance.forUI(SoundEvents.BUCKET_FILL, 1.0F, 1.0F));
-        }
+    default void playDownSound(boolean isInsert) {
+        FluidTankSlot.playDownSound(isInsert);
     }
 }
