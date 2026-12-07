@@ -138,7 +138,7 @@ public class NumberTextField extends ConfirmableTextField {
         this.lastLongValue = value;
         var internalValue = convertToInternalValue(Longs.constrainToRange(value, minValue, maxValue));
         setValue(decimalFormat.format(internalValue));
-        moveCursorToEnd();
+        moveCursorToEnd(false);
         setHighlightPos(0);
         validate();
     }

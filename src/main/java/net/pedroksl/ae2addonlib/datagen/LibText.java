@@ -2,8 +2,6 @@ package net.pedroksl.ae2addonlib.datagen;
 
 import net.pedroksl.ae2addonlib.AE2AddonLib;
 
-import guideme.internal.data.LocalizationEnum;
-
 /**
  * Lib's {@link LocalizationEnum}, containing text's for the lib's screens and widgets.
  */

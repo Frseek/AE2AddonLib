@@ -80,8 +80,9 @@ public class LibItemDefinition<T extends Item> implements ItemLike, Supplier<T> 
      * Getter for the item holder.
      * @return The item holder.
      */
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public Holder<T> holder() {
-        return item.getHolder().orElseThrow();
+        return (Holder) this.item;
     }
 
     /**

@@ -57,7 +57,10 @@ neoForge {
 // Port note: the datagen package depends on AE2/GuideME datagen classes that are not
 // published for 1.20.4. It is excluded from compilation; runtime features do not need it.
 sourceSets.main.java {
-    exclude '**/datagen/**'
+    exclude { e ->
+        def path = e.relativePath.pathString
+        path.contains('/datagen/') && !path.endsWith('/LibText.java') && !path.endsWith('/LocalizationEnum.java')
+    }
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }

@@ -210,7 +210,7 @@ public abstract class IngredientStack<T, P> {
         @Override
         public JsonElement toJson() {
             JsonObject json = new JsonObject();
-            json.add("ingredient", this.ingredient.toJson());
+            json.add("ingredient", this.ingredient.toJson(false));
             json.addProperty("amount", this.amount);
             return json;
         }

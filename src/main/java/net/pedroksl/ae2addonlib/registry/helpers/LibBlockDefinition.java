@@ -92,8 +92,9 @@ public class LibBlockDefinition<T extends Block> implements ItemLike {
      * Getter for the block holder.
      * @return The block holder.
      */
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public Holder<T> holder() {
-        return block.getHolder().orElseThrow();
+        return (Holder) this.block;
     }
 
     /**

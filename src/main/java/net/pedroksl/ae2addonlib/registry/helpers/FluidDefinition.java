@@ -44,8 +44,9 @@ public record FluidDefinition<F extends Fluid, B extends LiquidBlock>(
      * Getter function.
      * @return The holder of the {@link FluidType}.
      */
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public Holder<FluidType> fluidTypeId() {
-        return this.fluidTypeRegistry.getHolder().orElseThrow();
+        return (Holder) this.fluidTypeRegistry;
     }
 
     /**
@@ -60,8 +61,9 @@ public record FluidDefinition<F extends Fluid, B extends LiquidBlock>(
      * Getter function.
      * @return The holder of the flowing fluid.
      */
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public Holder<F> flowingId() {
-        return this.flowingRegistry.getHolder().orElseThrow();
+        return (Holder) this.flowingRegistry;
     }
 
     /**
@@ -76,8 +78,9 @@ public record FluidDefinition<F extends Fluid, B extends LiquidBlock>(
      * Getter function.
      * @return The holder of the source fluid.
      */
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public Holder<F> sourceId() {
-        return this.sourceRegistry.getHolder().orElseThrow();
+        return (Holder) this.sourceRegistry;
     }
 
     /**
@@ -100,8 +103,9 @@ public record FluidDefinition<F extends Fluid, B extends LiquidBlock>(
      * Getter function.
      * @return The holder of the fluid block.
      */
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public Holder<B> blockId() {
-        return this.blockRegistry.getHolder().orElseThrow();
+        return (Holder) this.blockRegistry;
     }
 
     /**
