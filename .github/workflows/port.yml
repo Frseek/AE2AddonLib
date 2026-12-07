@@ -76,4 +76,4 @@ jobs:
           cp /tmp/logout/* .
           git add -A
           git commit -m "Build log"
-          git push -f origin build-log
+          git push -f origin build-logs
