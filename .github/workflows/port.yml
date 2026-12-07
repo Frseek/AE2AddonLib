@@ -67,12 +67,13 @@ jobs:
         if: always()
         run: |
           mkdir -p /tmp/logout && cp build.log /tmp/logout/build.log
+          # Save the AE2 jars used by the build so the code can be checked against them
+          find "$HOME/.gradle" -name 'appliedenergistics2*.jar' 2>/dev/null | head -3 | while read f; do cp "$f" /tmp/logout/; done
           git config user.name "port-bot"
           git config user.email "port-bot@users.noreply.github.com"
           git checkout --orphan build-logs
           git rm -rf . > /dev/null 2>&1 || true
-          cp /tmp/logout/build.log build.log
-          git add build.log
+          cp /tmp/logout/* .
+          git add -A
           git commit -m "Build log"
-          git push -f origin build-logs
-          
+          git push -f origin build-log
