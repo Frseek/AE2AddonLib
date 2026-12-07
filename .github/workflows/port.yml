@@ -62,4 +62,17 @@ jobs:
         with:
           name: build-log
           path: build.log
+
+      - name: Publish build log to a branch
+        if: always()
+        run: |
+          mkdir -p /tmp/logout && cp build.log /tmp/logout/build.log
+          git config user.name "port-bot"
+          git config user.email "port-bot@users.noreply.github.com"
+          git checkout --orphan build-logs
+          git rm -rf . > /dev/null 2>&1 || true
+          cp /tmp/logout/build.log build.log
+          git add build.log
+          git commit -m "Build log"
+          git push -f origin build-logs
           
